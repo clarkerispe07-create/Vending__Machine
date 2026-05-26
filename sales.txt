@@ -1,0 +1,24 @@
+
+=========== RECEIPT ===========
+Product : Coke
+Quantity: 1
+Total   : PHP 25.00
+Cash    : PHP 500.00
+Change  : PHP 475.00
+================================
+
+=========== RECEIPT ===========
+Product : Coke
+Quantity: 1
+Total   : PHP 25.00
+Cash    : PHP 500.00
+Change  : PHP 475.00
+================================
+
+=========== RECEIPT ===========
+Product : Cheetos
+Quantity: 2
+Total   : PHP 40.00
+Cash    : PHP 475.00
+Change  : PHP 435.00
+================================
