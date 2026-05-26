@@ -13,12 +13,46 @@ typedef struct {
 
 static Product products[TOTAL_ITEMS];
 
+static float loadMoney(void);
+static void saveMoney(float pocketMoney);
+
 static void trim_newline(char *s) {
     size_t n = strlen(s);
     while (n > 0 && (s[n - 1] == '\n' || s[n - 1] == '\r')) {
         s[n - 1] = '\0';
         n--;
     }
+}
+
+static float loadMoney(void) {
+    FILE *file = fopen("money.txt", "r");
+    if (file == NULL) {
+        /* If money.txt doesn't exist, create it with default balance */
+        float defaultMoney = 500.00f;
+        file = fopen("money.txt", "w");
+        if (file != NULL) {
+            fprintf(file, "%.2f\n", defaultMoney);
+            fclose(file);
+        }
+        return defaultMoney;
+    }
+
+    float pocketMoney = 0.0f;
+    if (fscanf(file, "%f", &pocketMoney) != 1) {
+        pocketMoney = 500.00f;
+    }
+    fclose(file);
+    return pocketMoney;
+}
+
+static void saveMoney(float pocketMoney) {
+    FILE *file = fopen("money.txt", "w");
+    if (file == NULL) {
+        printf("Error saving money.txt!\n");
+        return;
+    }
+    fprintf(file, "%.2f\n", pocketMoney);
+    fclose(file);
 }
 
 static void loadProductsFromFile(void) {
@@ -121,10 +155,10 @@ void printReceipt(char *product, int quantity, float total, float money, float c
 
 int main() {
     loadProductsFromFile();
+    float pocketMoney = loadMoney();
 
     int store, choice, quantity;
     float total, change;
-    float pocketMoney = 500.00f;
     char buyAgain;
 
     char *product;
@@ -239,7 +273,8 @@ quantityMenu:
                 pocketMoney -= total;
                 selected->stock -= quantity;
 
-                /* Persist updated stock back to products.txt */
+                /* Persist updated money + stock back to files */
+                saveMoney(pocketMoney);
                 saveProductsToFile();
 
                 change = oldMoney - total;
