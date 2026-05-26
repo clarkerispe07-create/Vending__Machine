@@ -1,34 +1,82 @@
 #include <stdio.h>
-#include <stdlib.h>
+#include <string.h>
 
+#define ITEMS_PER_STORE 5
+#define STORE_COUNT 4
+#define TOTAL_ITEMS (ITEMS_PER_STORE * STORE_COUNT)
 
+typedef struct {
+    char name[128];
+    float price;
+    int stock;
+} Product;
 
-char *softDrinks[5] = {
-    "Coke", "Sprite", "Royal", "Pepsi", "Mountain Dew"
-};
-float softPrices[5] = {25, 25, 25, 25, 25};
+static Product products[TOTAL_ITEMS];
 
-char *junkFoods[5] = {
-    "Chips", "Cheetos", "Piattos", "Nova", "Pringles"
-};
-float junkPrices[5] = {15, 20, 18, 22, 35};
+static void trim_newline(char *s) {
+    size_t n = strlen(s);
+    while (n > 0 && (s[n - 1] == '\n' || s[n - 1] == '\r')) {
+        s[n - 1] = '\0';
+        n--;
+    }
+}
 
-char *waterStore[5] = {
-    "Bottled Water", "Mineral Water", "Distilled Water", "Sparkling Water", "Purified Water"
-};
-float waterPrices[5] = {10, 12, 15, 20, 18};
+static void loadProductsFromFile(void) {
+    FILE *file = fopen("products.txt", "r");
+    if (file == NULL) {
+        printf("Error opening products.txt!\n");
+        return;
+    }
 
-char *liquorStore[5] = {
-    "San Miguel Beer", "Red Horse", "Alfonso", "The Bar", "Tanduay Select"
-};
-float liquorPrices[5] = {150, 150, 200, 250, 120};
+    int count = 0;
+    while (count < TOTAL_ITEMS) {
+        char line[256];
+        if (!fgets(line, sizeof(line), file)) {
+            break;
+        }
 
-int softStock[5] = {50, 100, 75, 80, 30};
-int junkStock[5] = {56, 100, 70, 44, 200};
-int waterStock[5] = {20, 15, 10, 80, 12};
-int liquorStock[5] = {30, 50, 20, 50, 40};
+        trim_newline(line);
+        if (line[0] == '\0') continue;
 
-void displayStores() {
+        char name[128];
+        float price = 0.0f;
+        int stock = 0;
+
+        /* products.txt line format: Name,Price,Stock */
+        if (sscanf(line, "%127[^,],%f,%d", name, &price, &stock) != 3) {
+            printf("Invalid line in products.txt: %s\n", line);
+            continue;
+        }
+
+        strncpy(products[count].name, name, sizeof(products[count].name) - 1);
+        products[count].name[sizeof(products[count].name) - 1] = '\0';
+        products[count].price = price;
+        products[count].stock = stock;
+        count++;
+    }
+
+    fclose(file);
+
+    if (count != TOTAL_ITEMS) {
+        printf("Warning: loaded %d/%d products from products.txt\n", count, TOTAL_ITEMS);
+    }
+}
+
+static void saveProductsToFile(void) {
+    FILE *file = fopen("products.txt", "w");
+    if (file == NULL) {
+        printf("Error saving products.txt!\n");
+        return;
+    }
+
+    for (int i = 0; i < TOTAL_ITEMS; i++) {
+        fprintf(file, "%s,%.2f,%d\n", products[i].name, products[i].price, products[i].stock);
+    }
+
+    fclose(file);
+}
+
+void displayStores(void) {
     printf("\n==========================================\n");
     printf("               SELECT STORE            \n");
     printf("===========================================\n");
@@ -42,21 +90,20 @@ void displayStores() {
 
 void saveToFile(char *product, int quantity, float total, float money, float change) {
     FILE *file = fopen("sales.txt", "a");
-
     if (file == NULL) {
         printf("Error opening file!\n");
         return;
     }
 
-        fprintf(file, "\n=========== RECEIPT ===========\n");
-        fprintf(file, "Product : %s\n", product);
-        fprintf(file, "Quantity: %d\n", quantity);
-        fprintf(file, "Total   : PHP %.2f\n", total);
-        fprintf(file, "Cash    : PHP %.2f\n", money);
-        fprintf(file, "Change  : PHP %.2f\n", change);
-        fprintf(file, "================================\n");
+    fprintf(file, "\n=========== RECEIPT ===========\n");
+    fprintf(file, "Product : %s\n", product);
+    fprintf(file, "Quantity: %d\n", quantity);
+    fprintf(file, "Total   : PHP %.2f\n", total);
+    fprintf(file, "Cash    : PHP %.2f\n", money);
+    fprintf(file, "Change  : PHP %.2f\n", change);
+    fprintf(file, "================================\n");
 
-        fclose(file);
+    fclose(file);
 }
 
 void printReceipt(char *product, int quantity, float total, float money, float change) {
@@ -68,84 +115,30 @@ void printReceipt(char *product, int quantity, float total, float money, float c
     printf("Change  : PHP %.2f\n", change);
     printf("================================\n");
     printf("Thank you for your purchase!\n\n");
+
     saveToFile(product, quantity, total, money, change);
 }
 
-void saveStock() {
-    FILE *file = fopen("stock.txt", "w");
-
-    if (file == NULL) {
-        printf("Error saving stock!\n");
-        return;
-    }
-
-    int *stocks[] = { softStock, junkStock, waterStock, liquorStock };
-    char *names[] = { "Soft", "Junk", "Water", "Liquor" };
-
-    for (int i = 0; i < 4; i++) {
-        fprintf(file, "%s: ", names[i]);
-
-        for (int j = 0; j < 5; j++) {
-            fprintf(file, "%d ", stocks[i][j]);
-        }
-
-        fprintf(file, "\n");
-    }
-
-    fclose(file);
-}
-
-
-    char productName[5][50];
-    float productPrice[5];
-    int productStock[5];
-
-void loadProducts() {
-    FILE *file = fopen("sales.txt", "r");
-
-    if (file == NULL) {
-        printf("Error opening file!\n");
-        return;
-    }
-
-    for (int i = 0; i < 5; i++) {
-        fscanf(file, "%49[^,],%f,%d",
-               productName[i],
-               &productPrice[i],
-               &productStock[i]);
-    }
-
-    fclose(file);
-}
-
 int main() {
-
-    loadProducts();
-
-    char **items;
-    float *prices;
-    int *stock;
+    loadProductsFromFile();
 
     int store, choice, quantity;
     float total, change;
-    float pocketMoney = 500.00;
-    char *product;
+    float pocketMoney = 500.00f;
     char buyAgain;
 
+    char *product;
+
 storeMenu:
-
     while (1) {
-
         displayStores();
 
-       printf("Enter store number: ");
-
+        printf("Enter store number: ");
         if (scanf("%d", &store) != 1) {
-             printf("\nInvalid input! Numbers only.\n");
-
-            while (getchar() != '\n');
-
-        continue;
+            printf("\nInvalid input! Numbers only.\n");
+            while (getchar() != '\n') {
+            }
+            continue;
         }
 
         if (store < 1 || store > 4) {
@@ -153,143 +146,117 @@ storeMenu:
             break;
         }
 
-        if (store == 1) {
-            items = softDrinks;
-            prices = softPrices;
-            stock = softStock;
-        }
-        else if (store == 2) {
-            items = junkFoods;
-            prices = junkPrices;
-            stock = junkStock;
-        }
-        else if (store == 3) {
-            items = waterStore;
-            prices = waterPrices;
-            stock = waterStock;
-        }
-        else {
-            items = liquorStore;
-            prices = liquorPrices;
-            stock = liquorStock;
-        }
+        /* Map store -> product range inside products[] */
+        int base = (store - 1) * ITEMS_PER_STORE;
 
 productMenu:
-
         while (1) {
-
             printf("\nYour Balance: PHP %.2f\n", pocketMoney);
 
             printf("\n===========================================\n");
             printf("            AVAILABLE PRODUCTS       \n");
             printf("===========================================\n");
 
-            for (int i = 0; i < 5; i++) {
-                if (stock[i] == 0) {
-                    printf("%d. %s - OUT OF STOCK\n", i + 1, items[i]);
+            for (int i = 0; i < ITEMS_PER_STORE; i++) {
+                Product *p = &products[base + i];
+                if (p->stock == 0) {
+                    printf("%d. %s - OUT OF STOCK\n", i + 1, p->name);
                 } else {
-                    printf("%d. %s - PHP %.2f | Stock: %d\n",
-                           i + 1, items[i], prices[i], stock[i]);
+                    printf("%d. %s - PHP %.2f | Stock: %d\n", i + 1, p->name, p->price, p->stock);
                 }
             }
             printf("\n===========================================\n");
 
             printf("0. Back to Store Menu\n");
-
             printf("\nEnter product number: ");
             scanf("%d", &choice);
 
             if (choice == 0) goto storeMenu;
-
-            if (choice < 1 || choice > 5) {
+            if (choice < 1 || choice > ITEMS_PER_STORE) {
                 printf("Invalid product!\n");
                 continue;
             }
 
+            Product *selected = &products[base + (choice - 1)];
 
-                if (stock[choice - 1] == 0) {
-                    int option;
+            if (selected->stock == 0) {
+                int option;
 
-                        printf("\nTHE PRODUCT IS OUT OF STOCK!\n");
-                        printf("0. Cancel\n");
-                        printf("1. Choose another product\n");
-                        printf("2. Back to Store Menu\n");
-                        printf("Enter choice: ");
-                        scanf("%d", &option);
+                printf("\nTHE PRODUCT IS OUT OF STOCK!\n");
+                printf("0. Cancel\n");
+                printf("1. Choose another product\n");
+                printf("2. Back to Store Menu\n");
+                printf("Enter choice: ");
+                scanf("%d", &option);
 
-                        if (option == 1) {
-                                goto productMenu;
-                        } else if(option == 2){
-                                goto storeMenu;
-                    } else {
-                         return 0;   
-                    }
-                }   
+                if (option == 1) {
+                    goto productMenu;
+                } else if (option == 2) {
+                    goto storeMenu;
+                } else {
+                    return 0;
+                }
+            }
 
 quantityMenu:
-
             while (1) {
-
                 printf("Enter quantity (0 = back): ");
 
                 if (scanf("%d", &quantity) != 1) {
-                        printf("\nInvalid input! Numbers only.\n");
-
-            while (getchar() != '\n');
-
+                    printf("\nInvalid input! Numbers only.\n");
+                    while (getchar() != '\n') {
+                    }
                     continue;
                 }
 
                 if (quantity == 0) goto productMenu;
-
                 if (quantity < 0) {
                     printf("Invalid quantity!\n");
                     continue;
                 }
-
-                if (quantity > stock[choice - 1]) {
-                    printf("Only %d available!\n", stock[choice - 1]);
+                if (quantity > selected->stock) {
+                    printf("Only %d available!\n", selected->stock);
                     continue;
                 }
 
-                total = prices[choice - 1] * quantity;
+                total = selected->price * quantity;
 
                 if (pocketMoney < total) {
                     printf("\nInsufficient money! Need PHP %.2f more\n", total - pocketMoney);
                     printf("Choose again!\n\n");
-                   goto storeMenu;
+                    goto storeMenu;
                 }
 
                 float oldMoney = pocketMoney;
 
-                product = items[choice - 1];
+                product = selected->name;
 
                 printf("\n===========================================");
                 printf("\n       Previous Money: PHP %.2f\n", oldMoney);
                 printf("   You Buy %s (%d pcs, PHP %.2f)\n", product, quantity, total);
-                printf("===========================================");
-
+                printf("===========================================\n");
 
                 pocketMoney -= total;
-                stock[choice - 1] -= quantity;
-                saveStock();
+                selected->stock -= quantity;
 
-                float change = oldMoney - total;
+                /* Persist updated stock back to products.txt */
+                saveProductsToFile();
+
+                change = oldMoney - total;
 
                 printf("\n       Remaining Money: PHP %.2f\n", pocketMoney);
-                printf("   Remaining Stock: %s = %d pcs\n",product, stock[choice - 1]);
+                printf("   Remaining Stock: %s = %d pcs\n", product, selected->stock);
                 printf("===========================================\n");
                 printReceipt(product, quantity, total, oldMoney, change);
 
-               printf("\nDo you want to buy again? (Y/N):  ");
+                printf("\nDo you want to buy again? (Y/N):  ");
                 scanf(" %c", &buyAgain);
 
-                    if (buyAgain == 'Y' || buyAgain == 'y') {
-                                goto storeMenu;
-                    }
-                        else {
-                            printf("\nThank you for using the vending machine!\n");
-                                return 0;
+                if (buyAgain == 'Y' || buyAgain == 'y') {
+                    goto storeMenu;
+                } else {
+                    printf("\nThank you for using the vending machine!\n");
+                    return 0;
                 }
             }
         }
@@ -297,3 +264,4 @@ quantityMenu:
 
     return 0;
 }
+
