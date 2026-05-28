@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <ctype.h>
 
 #define ITEMS_PER_STORE 5
 #define STORE_COUNT 4
@@ -15,10 +16,25 @@ static Product products[TOTAL_ITEMS];
 
 static float loadMoney(void);
 static void saveMoney(float pocketMoney);
+static void saveInventory(const char *product, int quantity, float price, float total, int remainingStock);
+static void showInventory(void);
 
 static void trim_newline(char *s) {
     size_t n = strlen(s);
     while (n > 0 && (s[n - 1] == '\n' || s[n - 1] == '\r')) {
+        s[n - 1] = '\0';
+        n--;
+    }
+}
+
+static void trim_whitespace(char *s) {
+    char *start = s;
+    while (*start && isspace((unsigned char)*start)) start++;
+
+    if (start != s) memmove(s, start, strlen(start) + 1);
+
+    size_t n = strlen(s);
+    while (n > 0 && isspace((unsigned char)s[n - 1])) {
         s[n - 1] = '\0';
         n--;
     }
@@ -56,11 +72,16 @@ static void saveMoney(float pocketMoney) {
 }
 
 static void loadProductsFromFile(void) {
+    /* Defensive init so that if loading fails, stock won't look like real data */
+    memset(products, 0, sizeof(products));
+
     FILE *file = fopen("products.txt", "r");
     if (file == NULL) {
         printf("Error opening products.txt!\n");
         return;
     }
+
+    printf("[DEBUG] fopen(products.txt, r) SUCCESS\n");
 
     int count = 0;
     while (count < TOTAL_ITEMS) {
@@ -72,24 +93,40 @@ static void loadProductsFromFile(void) {
         trim_newline(line);
         if (line[0] == '\0') continue;
 
-        char name[128];
+        /* products.txt line format: Name,Price,Stock */
+        char name[128] = {0};
         float price = 0.0f;
         int stock = 0;
 
-        /* products.txt line format: Name,Price,Stock */
-        if (sscanf(line, "%127[^,],%f,%d", name, &price, &stock) != 3) {
-            printf("Invalid line in products.txt: %s\n", line);
+        /* Add whitespace tolerance around tokens */
+        int matched = sscanf(line, " %127[^,] , %f , %d", name, &price, &stock);
+
+        printf("[DEBUG] RAW: '%s' -> matched=%d\n", line, matched);
+
+        if (matched != 3) {
+            printf("[DEBUG] Invalid line in products.txt (expected Name,Price,Stock): %s\n", line);
             continue;
         }
+
+        trim_whitespace(name);
 
         strncpy(products[count].name, name, sizeof(products[count].name) - 1);
         products[count].name[sizeof(products[count].name) - 1] = '\0';
         products[count].price = price;
         products[count].stock = stock;
+
+        printf("[DEBUG] LOADED[%d]: name='%s', price=%.2f, stock=%d\n", count, products[count].name, products[count].price, products[count].stock);
         count++;
     }
 
     fclose(file);
+
+    printf("[DEBUG] Loaded %d/%d products from products.txt\n", count, TOTAL_ITEMS);
+
+    /* Show a short sample of what will appear in the menu */
+    for (int i = 0; i < TOTAL_ITEMS && i < 5; i++) {
+        printf("[DEBUG] Sample[%d]: %s | %.2f | %d\n", i, products[i].name, products[i].price, products[i].stock);
+    }
 
     if (count != TOTAL_ITEMS) {
         printf("Warning: loaded %d/%d products from products.txt\n", count, TOTAL_ITEMS);
@@ -110,6 +147,48 @@ static void saveProductsToFile(void) {
     fclose(file);
 }
 
+static void saveInventory(const char *product, int quantity, float price, float total, int remainingStock) {
+    (void)price;
+    (void)total;
+    (void)remainingStock;
+
+    FILE *file = fopen("inventory.txt", "a");
+    if (file == NULL) {
+        printf("Error opening inventory.txt!\n");
+        return;
+    }
+
+    /* Append only product name + quantity */
+    fprintf(file, "\n%s - %dx\n", product, quantity);
+
+    fclose(file);
+}
+
+static void showInventory(void) {
+    FILE *file = fopen("inventory.txt", "r");
+    if (file == NULL) {
+        printf("\nNo inventory records found (inventory.txt missing).\n");
+        return;
+    }
+
+    printf("\n=========== RECENT INVENTORY PURCHASES ===========\n");
+
+    char line[256];
+    int idx = 1;
+    while (fgets(line, sizeof(line), file)) {
+        trim_newline(line);
+        if (line[0] == '\0') continue;
+        printf("%d. %s\n", idx++, line);
+    }
+
+    if (idx == 1) {
+        printf("(no purchases yet)\n");
+    }
+
+    printf("===================================================\n");
+    fclose(file);
+}
+
 void displayStores(void) {
     printf("\n==========================================\n");
     printf("               SELECT STORE            \n");
@@ -118,7 +197,8 @@ void displayStores(void) {
     printf("2. Junk Foods Store\n");
     printf("3. Water Store\n");
     printf("4. Liquor Store\n");
-    printf("5. Exit\n");
+    printf("5. Show Inventory\n");
+    printf("6. Exit\n");
     printf("===========================================\n");
 }
 
@@ -175,7 +255,16 @@ storeMenu:
             continue;
         }
 
-        if (store < 1 || store > 4) {
+        if (store == 5) {
+            showInventory();
+            continue; /* go back to store menu */
+        }
+
+        if (store < 1 || store > 6) {
+            printf("Exiting program...\n");
+            break;
+        }
+        if (store == 6) {
             printf("Exiting program...\n");
             break;
         }
@@ -272,6 +361,10 @@ quantityMenu:
 
                 pocketMoney -= total;
                 selected->stock -= quantity;
+
+                /* >>> INVENTORY LOGGING (after successful stock deduction) >>> */
+                saveInventory(product, quantity, selected->price, total, selected->stock);
+                /* <<< END INVENTORY LOGGING <<< */
 
                 /* Persist updated money + stock back to files */
                 saveMoney(pocketMoney);
